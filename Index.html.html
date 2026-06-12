@@ -1,0 +1,1426 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sistema Jess — Todo en uno</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap');
+
+  :root {
+    --bg: #F7F4F0; --surface: #FFFFFF; --surface-2: #F0EDE8;
+    --ink: #1C1A18; --ink-2: #6B6560; --ink-3: #A8A29C;
+    --accent: #C06B3A; --accent-soft: #F2E0D4;
+    --green: #4A7C59; --green-soft: #D8EBE0;
+    --amber: #B07D2A; --amber-soft: #F5EDD4;
+    --red: #A83232; --red-soft: #F5D8D8;
+    --blue: #2A5FA8; --blue-soft: #D8E4F5;
+    --purple: #6B4FA8; --purple-soft: #EAE4F5;
+    --aqua: #1A6A9A; --aqua-soft: #D8E9F5;
+    --border: #E2DDD8; --radius: 12px; --radius-sm: 8px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'DM Sans', sans-serif; background: var(--bg); color: var(--ink); min-height: 100vh; }
+
+  /* MAIN NAV */
+  .main-nav {
+    position: sticky; top: 0; z-index: 200;
+    background: var(--ink);
+    display: flex; padding: 0 8px;
+    overflow-x: auto; scrollbar-width: none;
+  }
+  .main-nav::-webkit-scrollbar { display: none; }
+  .main-tab {
+    padding: 14px 14px; font-size: 13px; font-weight: 500;
+    color: rgba(255,255,255,0.5); cursor: pointer;
+    border-bottom: 2px solid transparent; white-space: nowrap;
+    background: none; border-top: none; border-left: none; border-right: none;
+    font-family: 'DM Sans', sans-serif; transition: all 0.2s;
+  }
+  .main-tab.active { color: #F2C99A; border-bottom-color: #F2C99A; }
+
+  /* SUB NAV */
+  .sub-nav {
+    position: sticky; top: 46px; z-index: 150;
+    background: var(--bg); border-bottom: 1px solid var(--border);
+    display: none; padding: 0 12px;
+    overflow-x: auto; scrollbar-width: none;
+  }
+  .sub-nav::-webkit-scrollbar { display: none; }
+  .sub-nav.active { display: flex; }
+  .sub-tab {
+    padding: 12px 13px; font-size: 12.5px; font-weight: 500;
+    color: var(--ink-3); cursor: pointer;
+    border-bottom: 2px solid transparent; white-space: nowrap;
+    background: none; border: none; border-bottom: 2px solid transparent;
+    font-family: 'DM Sans', sans-serif; transition: all 0.2s;
+  }
+  .sub-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  .panel { display: none; padding: 18px 16px 80px; max-width: 600px; margin: 0 auto; }
+  .panel.active { display: block; }
+
+  .page-title { font-size: 20px; font-weight: 600; margin-bottom: 4px; }
+  .page-subtitle { font-size: 13px; color: var(--ink-2); line-height: 1.5; margin-bottom: 18px; }
+
+  .card { background: var(--surface); border-radius: var(--radius); padding: 18px; margin-bottom: 12px; border: 1px solid var(--border); }
+  .card-label { font-size: 10px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-3); margin-bottom: 12px; }
+  .divider { height: 1px; background: var(--border); margin: 16px 0; }
+
+  .tip { border-radius: var(--radius-sm); padding: 13px; font-size: 13px; line-height: 1.6; margin-bottom: 12px; }
+  .tip strong { font-weight: 600; }
+  .tip.green { background: var(--green-soft); color: var(--green); }
+  .tip.amber { background: var(--amber-soft); color: var(--amber); }
+  .tip.purple { background: var(--purple-soft); color: var(--purple); }
+  .tip.aqua { background: var(--aqua-soft); color: var(--aqua); }
+  .tip.accent { background: var(--accent-soft); color: var(--accent); }
+
+  .dark-box {
+    background: var(--ink); color: var(--bg);
+    border-radius: var(--radius-sm); padding: 16px 18px;
+    font-size: 14px; line-height: 1.7; margin-bottom: 12px; font-weight: 300;
+  }
+  .dark-box strong { color: #F2C99A; font-weight: 600; }
+
+  /* STEPS */
+  .step { display: flex; align-items: flex-start; gap: 13px; padding: 13px 0; border-bottom: 1px solid var(--border); cursor: pointer; }
+  .step:last-child { border-bottom: none; padding-bottom: 4px; }
+  .step:first-child { padding-top: 0; }
+  .step-check {
+    width: 23px; height: 23px; border-radius: 50%;
+    border: 2px solid var(--border); flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.2s; margin-top: 1px;
+  }
+  .step.done .step-check { background: var(--green); border-color: var(--green); }
+  .step.done .step-check::after { content: '✓'; color: white; font-size: 12px; font-weight: 600; }
+  .step.done .step-title { text-decoration: line-through; color: var(--ink-3); }
+  .step-time { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--ink-3); margin-top: 2px; }
+  .step-title { font-size: 14.5px; font-weight: 500; margin-bottom: 2px; }
+  .step-desc { font-size: 12.5px; color: var(--ink-2); line-height: 1.5; }
+  .badge { font-size: 10px; padding: 2px 8px; border-radius: 20px; font-weight: 500; display: inline-block; margin-top: 4px; }
+  .b-body { background: var(--accent-soft); color: var(--accent); }
+  .b-mind { background: var(--green-soft); color: var(--green); }
+  .b-prep { background: var(--amber-soft); color: var(--amber); }
+
+  .progress-bar { height: 4px; background: var(--surface-2); border-radius: 2px; margin-bottom: 16px; overflow: hidden; }
+  .progress-fill { height: 100%; background: var(--green); border-radius: 2px; transition: width 0.4s ease; }
+
+  .ghost-btn {
+    width: 100%; padding: 11px; background: var(--surface-2);
+    border: 1px solid var(--border); border-radius: var(--radius-sm);
+    font-family: 'DM Sans', sans-serif; font-size: 13px; color: var(--ink-2);
+    cursor: pointer; margin-top: 8px; transition: all 0.2s;
+  }
+  .ghost-btn:hover { background: var(--border); }
+
+  /* ALARM ROWS */
+  .a-block-title { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); margin: 16px 0 8px 4px; }
+  .a-row {
+    display: flex; align-items: center; gap: 11px;
+    padding: 11px 13px; background: var(--surface);
+    border-radius: var(--radius-sm); margin-bottom: 6px; border: 1px solid var(--border);
+  }
+  .a-row.hl { background: var(--green-soft); border-color: var(--green); }
+  .a-time { font-family: 'DM Mono', monospace; font-size: 15px; font-weight: 500; min-width: 50px; }
+  .a-name { font-size: 13.5px; font-weight: 500; }
+  .a-note { font-size: 11.5px; color: var(--ink-2); margin-top: 1px; }
+  .a-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .d-agua { background: #4A90D9; } .d-med { background: var(--accent); }
+  .d-rut { background: var(--green); } .d-trab { background: var(--amber); }
+
+  /* NIVELES */
+  .nivel { border-radius: var(--radius-sm); padding: 15px; margin-bottom: 10px; }
+  .nivel-title { font-size: 13px; font-weight: 600; margin-bottom: 9px; display: flex; align-items: center; gap: 8px; }
+  .nivel ul { list-style: none; }
+  .nivel li { font-size: 12.5px; line-height: 1.55; padding: 5px 0 5px 15px; border-bottom: 1px solid rgba(0,0,0,0.06); position: relative; }
+  .nivel li::before { content: '→'; position: absolute; left: 0; opacity: 0.5; }
+  .nivel li:last-child { border-bottom: none; }
+  .n1 { background: var(--amber-soft); } .n1 .nivel-title { color: var(--amber); }
+  .n2 { background: var(--accent-soft); } .n2 .nivel-title { color: var(--accent); }
+  .n3 { background: var(--red-soft); } .n3 .nivel-title { color: var(--red); }
+
+  /* HOY TAREAS */
+  .t-row { display: flex; align-items: center; gap: 11px; padding: 11px 0; border-bottom: 1px solid var(--border); }
+  .t-row:last-child { border-bottom: none; }
+  .t-check { width: 21px; height: 21px; border-radius: 6px; border: 2px solid var(--border); flex-shrink: 0; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.2s; }
+  .t-check.done { background: var(--green); border-color: var(--green); }
+  .t-check.done::after { content: '✓'; color: white; font-size: 11px; font-weight: 600; }
+  .t-input { flex: 1; border: none; outline: none; font-family: 'DM Sans', sans-serif; font-size: 14.5px; color: var(--ink); background: transparent; }
+  .t-input::placeholder { color: var(--ink-3); }
+  .t-input.done { text-decoration: line-through; color: var(--ink-3); }
+  .t-cat { font-size: 10px; padding: 2px 8px; border-radius: 20px; font-weight: 500; white-space: nowrap; cursor: pointer; border: none; font-family: 'DM Sans', sans-serif; }
+
+  /* PROCESOS */
+  .proc { background: var(--surface); border-radius: var(--radius); border: 1px solid var(--border); margin-bottom: 9px; overflow: hidden; }
+  .proc-h { display: flex; align-items: center; gap: 11px; padding: 13px 15px; cursor: pointer; }
+  .proc-icon { font-size: 17px; }
+  .proc-name { font-size: 14px; font-weight: 500; flex: 1; }
+  .proc-st { font-size: 10.5px; padding: 3px 9px; border-radius: 20px; font-weight: 500; }
+  .st-ok { background: var(--green-soft); color: var(--green); }
+  .st-pe { background: var(--amber-soft); color: var(--amber); }
+  .st-ur { background: var(--red-soft); color: var(--red); }
+  .st-id { background: var(--surface-2); color: var(--ink-3); }
+  .proc-b { display: none; padding: 0 15px 14px; border-top: 1px solid var(--border); }
+  .proc-b.open { display: block; }
+  .proc-b ul { list-style: none; margin-top: 11px; }
+  .proc-b li { font-size: 12.5px; color: var(--ink-2); padding: 5px 0 5px 13px; border-bottom: 1px solid var(--border); position: relative; line-height: 1.5; }
+  .proc-b li::before { content: '·'; position: absolute; left: 0; color: var(--ink-3); }
+  .proc-b li:last-child { border-bottom: none; }
+  .proc-nota { margin-top: 9px; font-size: 11.5px; color: var(--ink-3); font-style: italic; }
+  .st-sel { display: flex; gap: 6px; margin-top: 11px; flex-wrap: wrap; }
+  .st-btn { font-size: 11px; padding: 4px 11px; border-radius: 20px; border: 1px solid var(--border); background: var(--surface-2); color: var(--ink-2); cursor: pointer; font-family: 'DM Sans', sans-serif; transition: all 0.15s; }
+  .st-btn:hover { background: var(--border); }
+
+  /* TRIAJE */
+  .tri-row { display: flex; gap: 11px; align-items: flex-start; padding: 11px 0; border-bottom: 1px solid var(--border); }
+  .tri-row:last-child { border-bottom: none; }
+  .tri-tag { font-size: 10.5px; padding: 3px 9px; border-radius: 20px; font-weight: 600; white-space: nowrap; flex-shrink: 0; margin-top: 1px; }
+  .tri-desc { font-size: 12.5px; color: var(--ink-2); line-height: 1.5; }
+  .tri-desc strong { color: var(--ink); font-weight: 500; }
+
+  /* PROMPTS */
+  .prompt-card { background: var(--surface); border-radius: var(--radius); border: 1px solid var(--border); margin-bottom: 11px; overflow: hidden; }
+  .prompt-h { padding: 13px 15px; }
+  .prompt-t { font-size: 13.5px; font-weight: 600; margin-bottom: 1px; }
+  .prompt-w { font-size: 11px; color: var(--ink-3); }
+  .prompt-b { background: #1C1A18; padding: 13px 15px; font-family: 'DM Mono', monospace; font-size: 11.5px; color: #C8C4BE; line-height: 1.65; white-space: pre-wrap; word-break: break-word; max-height: 200px; overflow-y: auto; }
+  .prompt-c { display: block; width: 100%; padding: 10px; background: var(--surface-2); border: none; border-top: 1px solid var(--border); font-family: 'DM Sans', sans-serif; font-size: 12px; color: var(--ink-2); cursor: pointer; transition: all 0.2s; }
+  .prompt-c:hover { background: var(--border); }
+  .prompt-c.copied { background: var(--green-soft); color: var(--green); }
+
+  /* COMIDA */
+  .dia { display: grid; grid-template-columns: 68px 1fr; margin-bottom: 7px; border-radius: var(--radius-sm); overflow: hidden; border: 1px solid var(--border); }
+  .dia.hl { border-color: var(--green); }
+  .dia.hl .dia-l { background: var(--green-soft); }
+  .dia-l { background: var(--surface-2); padding: 11px 8px; font-size: 10.5px; font-weight: 600; color: var(--ink-2); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 2px; }
+  .dia-l .dn { font-size: 12.5px; color: var(--ink); }
+  .dia-c { padding: 11px 13px; background: var(--surface); }
+  .dia-t { font-size: 12.5px; font-weight: 500; margin-bottom: 2px; }
+  .dia-d { font-size: 11.5px; color: var(--ink-2); line-height: 1.45; }
+  .dtag { display: inline-block; font-size: 9.5px; padding: 2px 7px; border-radius: 10px; font-weight: 500; margin-top: 4px; margin-right: 3px; }
+  .dt-h { background: var(--accent-soft); color: var(--accent); }
+  .dt-m { background: var(--blue-soft); color: var(--blue); }
+  .dt-v { background: var(--amber-soft); color: var(--amber); }
+  .dt-l { background: var(--green-soft); color: var(--green); }
+
+  /* ROPA */
+  .rb { border-radius: var(--radius-sm); border: 1px solid var(--border); margin-bottom: 7px; overflow: hidden; }
+  .rb-h { display: flex; align-items: center; gap: 9px; padding: 11px 13px; background: var(--surface); cursor: pointer; }
+  .rb-t { font-size: 13.5px; font-weight: 500; flex: 1; }
+  .rb-s { font-size: 11px; color: var(--ink-3); }
+  .rb-b { display: none; padding: 11px 13px; border-top: 1px solid var(--border); background: var(--surface-2); }
+  .rb-b.open { display: block; }
+  .rb-b ul { list-style: none; }
+  .rb-b li { font-size: 12.5px; color: var(--ink-2); padding: 4px 0 4px 13px; border-bottom: 1px solid var(--border); position: relative; line-height: 1.5; }
+  .rb-b li::before { content: '→'; position: absolute; left: 0; color: var(--ink-3); }
+  .rb-b li:last-child { border-bottom: none; }
+
+  /* CASA TAREAS */
+  .tc { display: flex; align-items: flex-start; gap: 11px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .tc:last-child { border-bottom: none; }
+  .tc:first-child { padding-top: 0; }
+  .q-tag { font-size: 9.5px; padding: 3px 8px; border-radius: 20px; font-weight: 600; white-space: nowrap; flex-shrink: 0; margin-top: 2px; }
+  .q-ella { background: var(--accent-soft); color: var(--accent); }
+  .q-el { background: var(--blue-soft); color: var(--blue); }
+  .q-am { background: var(--green-soft); color: var(--green); }
+  .tc-t { font-size: 12.5px; color: var(--ink-2); line-height: 1.5; }
+  .tc-t strong { color: var(--ink); font-weight: 500; }
+
+  /* FINANZAS */
+  .res-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+  .res-tile { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 13px; text-align: center; }
+  .res-tile .rl { font-size: 9.5px; color: var(--ink-3); font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 5px; }
+  .res-tile .rv { font-family: 'DM Mono', monospace; font-size: 19px; font-weight: 500; }
+  .res-tile .rm { font-size: 10.5px; color: var(--ink-3); margin-top: 1px; }
+  .tg .rv { color: var(--green); } .tr .rv { color: var(--red); }
+  .ta .rv { color: var(--amber); } .tb .rv { color: var(--blue); }
+
+  .g-row { display: grid; grid-template-columns: 1fr 85px 62px 30px; gap: 7px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border); }
+  .g-row:last-child { border-bottom: none; }
+  .g-row.hdr { padding-bottom: 7px; }
+  .g-row.hdr span { font-size: 9.5px; font-weight: 600; color: var(--ink-3); text-transform: uppercase; letter-spacing: 0.07em; }
+  .g-in { font-family: 'DM Mono', monospace; font-size: 12.5px; text-align: right; border: none; outline: none; background: var(--surface-2); border-radius: 6px; padding: 5px 7px; width: 100%; color: var(--ink); }
+  .g-in:focus { background: var(--blue-soft); }
+  .g-name { font-family: 'DM Sans', sans-serif; font-size: 12.5px; text-align: left; background: transparent; border: none; border-bottom: 1px solid var(--border); border-radius: 0; padding: 4px 2px; width: 100%; outline: none; color: var(--ink); }
+  .m-sel { font-size: 10.5px; border: 1px solid var(--border); border-radius: 6px; padding: 5px 3px; background: var(--surface); color: var(--ink-2); font-family: 'DM Sans', sans-serif; width: 100%; }
+  .del-b { width: 27px; height: 27px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface-2); color: var(--ink-3); cursor: pointer; font-size: 13px; display: flex; align-items: center; justify-content: center; transition: all 0.15s; }
+  .del-b:hover { background: var(--red-soft); color: var(--red); }
+
+  .calc-btn { width: 100%; padding: 12px; background: var(--ink); border: none; border-radius: var(--radius-sm); font-family: 'DM Sans', sans-serif; font-size: 13.5px; font-weight: 500; color: white; cursor: pointer; margin-top: 10px; transition: all 0.2s; }
+  .calc-btn:hover { background: var(--accent); }
+  .xls-btn { width: 100%; padding: 12px; background: var(--green); border: none; border-radius: var(--radius-sm); font-family: 'DM Sans', sans-serif; font-size: 13.5px; font-weight: 500; color: white; cursor: pointer; margin-top: 8px; transition: all 0.2s; }
+  .xls-btn:hover { opacity: 0.85; }
+
+  .tasa-r { display: flex; gap: 7px; align-items: center; margin-bottom: 11px; flex-wrap: wrap; }
+  .tasa-l { font-size: 12.5px; color: var(--ink-2); }
+  .tasa-i { font-family: 'DM Mono', monospace; font-size: 13.5px; border: 1px solid var(--border); border-radius: 6px; padding: 6px 9px; width: 95px; background: var(--surface); color: var(--ink); outline: none; }
+  .tasa-i:focus { border-color: var(--accent); }
+
+  .save-indicator {
+    position: fixed; bottom: 18px; right: 18px;
+    background: var(--green); color: white;
+    font-size: 12px; padding: 7px 14px; border-radius: 20px;
+    opacity: 0; transition: opacity 0.3s; pointer-events: none; z-index: 999;
+  }
+  .save-indicator.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<div class="save-indicator" id="saveInd">✓ Guardado</div>
+
+<nav class="main-nav">
+  <button class="main-tab active" onclick="showMain('manana', this)">☀️ Mañana</button>
+  <button class="main-tab" onclick="showMain('trabajo', this)">💼 Trabajo</button>
+  <button class="main-tab" onclick="showMain('casa', this)">🏠 Casa</button>
+  <button class="main-tab" onclick="showMain('finanzas', this)">💰 Finanzas</button>
+</nav>
+
+<!-- SUB NAVS -->
+<div class="sub-nav active" id="sub-manana">
+  <button class="sub-tab active" onclick="showPanel('manana','agua',this)">💧 Agua</button>
+  <button class="sub-tab" onclick="showPanel('manana','rutina',this)">Rutina</button>
+  <button class="sub-tab" onclick="showPanel('manana','alarmas',this)">Alarmas</button>
+  <button class="sub-tab" onclick="showPanel('manana','protocolo',this)">Protocolo</button>
+</div>
+<div class="sub-nav" id="sub-trabajo">
+  <button class="sub-tab active" onclick="showPanel('trabajo','hoy',this)">Hoy</button>
+  <button class="sub-tab" onclick="showPanel('trabajo','procesos',this)">Procesos</button>
+  <button class="sub-tab" onclick="showPanel('trabajo','correos',this)">Correos</button>
+  <button class="sub-tab" onclick="showPanel('trabajo','responder',this)">✨ Responder</button>
+  <button class="sub-tab" onclick="showPanel('trabajo','gemini',this)">Gemini</button>
+</div>
+<div class="sub-nav" id="sub-casa">
+  <button class="sub-tab active" onclick="showPanel('casa','comida',this)">Comida</button>
+  <button class="sub-tab" onclick="showPanel('casa','ropa',this)">Ropa</button>
+  <button class="sub-tab" onclick="showPanel('casa','tareas',this)">Tareas</button>
+</div>
+<div class="sub-nav" id="sub-finanzas">
+  <button class="sub-tab active" onclick="showPanel('finanzas','personal',this)">Personal</button>
+  <button class="sub-tab" onclick="showPanel('finanzas','micasa',this)">Mi casa</button>
+  <button class="sub-tab" onclick="showPanel('finanzas','padres',this)">Padres</button>
+  <button class="sub-tab" onclick="showPanel('finanzas','asistente',this)">✨ Asistente</button>
+  <button class="sub-tab" onclick="showPanel('finanzas','fgemini',this)">Gemini</button>
+</div>
+
+<!-- ═══════════ MAÑANA: AGUA ═══════════ -->
+<div class="panel active" id="panel-manana-agua">
+  <div class="page-title">💧 Agua — Hoy</div>
+  <div class="page-subtitle">Marca cada paso cuando lo hagas. La app recuerda automáticamente.</div>
+
+  <div class="card" style="padding:16px;background:linear-gradient(135deg, #D8E9F5 0%, #E8F4FA 100%);border-left:4px solid var(--blue);text-align:center;margin-bottom:18px;">
+    <div style="font-size:11px;color:var(--blue);font-weight:600;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:6px;">Entra en</div>
+    <div id="horaioHoy" style="font-size:18px;font-weight:600;color:var(--blue);">—</div>
+  </div>
+
+  <div class="card" style="padding:14px 18px;">
+    <div class="card-label">Pasos</div>
+    <div id="checklistAgua">
+      <div class="t-row" onclick="toggleWaterStep(this)">
+        <div class="t-check"></div>
+        <div style="flex:1;">
+          <div style="font-size:14.5px;font-weight:500;">Abrir llave del tanque</div>
+          <div style="font-size:12px;color:var(--ink-3);margin-top:2px;">6:06 am</div>
+        </div>
+      </div>
+      <div class="t-row" onclick="toggleWaterStep(this)">
+        <div class="t-check"></div>
+        <div style="flex:1;">
+          <div style="font-size:14.5px;font-weight:500;">Agua llenando</div>
+          <div style="font-size:12px;color:var(--ink-3);margin-top:2px;">durante la hora</div>
+        </div>
+      </div>
+      <div class="t-row" onclick="toggleWaterStep(this)">
+        <div class="t-check"></div>
+        <div style="flex:1;">
+          <div style="font-size:14.5px;font-weight:500;">Cerrar llave / tanque lleno</div>
+          <div style="font-size:12px;color:var(--ink-3);margin-top:2px;">antes de salir o cuando esté lleno</div>
+        </div>
+      </div>
+    </div>
+    
+    <div style="margin-top:14px;">
+      <div class="progress-bar"><div class="progress-fill" id="progAgua" style="width:0%"></div></div>
+      <div style="font-size:12px;color:var(--ink-2);font-weight:500;"><span id="progAguaText">0</span>/3 completado</div>
+    </div>
+  </div>
+
+  <button class="ghost-btn" onclick="resetAgua()">↻ Reiniciar para mañana</button>
+
+  <div class="card" style="margin-top:14px;">
+    <div class="card-label">Horarios del agua</div>
+    <div style="font-size:13px;color:var(--ink-2);line-height:1.8;">
+      <strong style="color:var(--ink);">Lu / Mi / Ju / Vi:</strong> 6:00–6:40 · 1:00–1:40 · 8:00–8:40<br>
+      <strong style="color:var(--ink);">Martes:</strong> 6:00am a 9:00pm (corrida)<br>
+      <strong style="color:var(--ink);">Sáb / Dom:</strong> 8:00–8:40 · 1:00–1:40 · 8:00–8:40
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════ MAÑANA: RUTINA ═══════════ -->
+<div class="panel active" id="panel-manana-rutina">
+  <div class="page-title">Rutina de mañana</div>
+  <div class="page-subtitle">Levantarte 6:00 → salir 6:37–6:40. Marca cada paso al hacerlo.</div>
+
+  <div class="tip purple"><strong>Por qué funciona así:</strong> Tu cerebro tiene dominancia beta alta — ya está en alerta al despertar. Esta rutina no te pide decidir nada, solo seguir.</div>
+
+  <div class="progress-bar"><div class="progress-fill" id="progRutina" style="width:0%"></div></div>
+
+  <div class="card" style="padding: 4px 18px;">
+    <div class="step" data-step onclick="tgStep(this)"><div class="step-check"></div><div><div class="step-time">6:00 · 5 min</div><div class="step-title">Movilización en cama</div><div class="step-desc">Dedos de pies, tobillos, muñecas, cuello suave, rodillas al pecho.</div><span class="badge b-body">cuerpo</span></div></div>
+    <div class="step" data-step onclick="tgStep(this)"><div class="step-check"></div><div><div class="step-time">6:05 · 1 min</div><div class="step-title">Levantarte despacio</div><div class="step-desc">Gira al lado, baja piernas, incorpora. 30 seg parada antes de caminar.</div><span class="badge b-body">cuerpo</span></div></div>
+    <div class="step" data-step onclick="tgStep(this)"><div class="step-check"></div><div><div class="step-time">6:06 · 1 min</div><div class="step-title">Abrir agua del tanque</div><div class="step-desc">Camina despacio al otro lado del apto. Primer movimiento del cuerpo.</div><span class="badge b-prep">prep</span></div></div>
+    <div class="step" data-step onclick="tgStep(this)"><div class="step-check"></div><div><div class="step-time">6:08 · 10 min</div><div class="step-title">Ducha — calor en lumbar</div><div class="step-desc">Agua tibia-caliente directo a la zona lumbar. Reduce la rigidez activamente.</div><span class="badge b-body">cuerpo</span></div></div>
+    <div class="step" data-step onclick="tgStep(this)"><div class="step-check"></div><div><div class="step-time">6:18 · 2 min</div><div class="step-title">Comida a la gata</div><div class="step-desc">Abrir y servir. Dos minutos.</div><span class="badge b-prep">prep</span></div></div>
+    <div class="step" data-step onclick="tgStep(this)"><div class="step-check"></div><div><div class="step-time">6:20 · 10 min</div><div class="step-title">Vestirte y desayuno mínimo</div><div class="step-desc">Ropa ya decidida anoche. Desayuno sin cocinar: fruta, yogur, tostada.</div><span class="badge b-prep">prep</span></div></div>
+    <div class="step" data-step onclick="tgStep(this)"><div class="step-check"></div><div><div class="step-time">6:30 · 2 min</div><div class="step-title">¿Regaron las plantas anoche?</div><div class="step-desc">Solo si no: regar antes del sol directo. Si sí: salta este paso.</div><span class="badge b-prep">prep</span></div></div>
+    <div class="step" data-step onclick="tgStep(this)"><div class="step-check"></div><div><div class="step-time">6:32 · 3 min</div><div class="step-title">Pausa intencional</div><div class="step-desc">4 respiraciones: inhala 4 seg, exhala 6 seg. Señal de no-emergencia. No es opcional.</div><span class="badge b-mind">mente</span></div></div>
+    <div class="step" data-step onclick="tgStep(this)"><div class="step-check"></div><div><div class="step-time">6:35 · 2 min</div><div class="step-title">La UNA cosa del día</div><div class="step-desc">Notas del teléfono: una sola frase. Lo que si pasa hoy, el día fue suficiente.</div><span class="badge b-mind">mente</span></div></div>
+    <div class="step" data-step onclick="tgStep(this)"><div class="step-check"></div><div><div class="step-time">6:37 · salir</div><div class="step-title">Salir — llave abierta ✓</div><div class="step-desc">Bolso listo desde anoche. Tomar y salir. El tanque sigue llenándose.</div><span class="badge b-prep">prep</span></div></div>
+  </div>
+
+  <button class="ghost-btn" onclick="resetRutina()">↩ Reiniciar para mañana</button>
+
+  <div class="divider"></div>
+  <div class="card">
+    <div class="card-label">La noche anterior (2 min)</div>
+    <div style="font-size:13px;color:var(--ink-2);line-height:1.8;">• Ropa del día siguiente sobre la silla<br>• Bolso listo<br>• Botella de agua junto a la cama<br>• Revisa el horario del agua de mañana</div>
+  </div>
+</div>
+
+<!-- ═══════════ MAÑANA: ALARMAS ═══════════ -->
+<div class="panel" id="panel-manana-alarmas">
+  <div class="page-title">Sistema de alarmas</div>
+  <div class="page-subtitle">Ya configuradas en tu iPhone y vibran en el Cubitt. Esta es la referencia completa.</div>
+
+  <div class="a-block-title">🌅 Rutina de mañana (diario)</div>
+  <div class="a-row"><div class="a-dot d-rut"></div><div class="a-time">6:00</div><div><div class="a-name">Movilización en cama</div></div></div>
+  <div class="a-row"><div class="a-dot d-rut"></div><div class="a-time">6:05</div><div><div class="a-name">Levantarte despacio</div></div></div>
+  <div class="a-row"><div class="a-dot d-rut"></div><div class="a-time">6:06</div><div><div class="a-name">Abrir llave del tanque</div></div></div>
+  <div class="a-row"><div class="a-dot d-rut"></div><div class="a-time">6:08</div><div><div class="a-name">Ducha — calor en lumbar</div></div></div>
+  <div class="a-row"><div class="a-dot d-rut"></div><div class="a-time">6:18</div><div><div class="a-name">Comida a la gata</div></div></div>
+  <div class="a-row"><div class="a-dot d-rut"></div><div class="a-time">6:20</div><div><div class="a-name">Vestirte y desayuno</div></div></div>
+  <div class="a-row"><div class="a-dot d-rut"></div><div class="a-time">6:30</div><div><div class="a-name">¿Plantas regadas?</div></div></div>
+  <div class="a-row"><div class="a-dot d-rut"></div><div class="a-time">6:32</div><div><div class="a-name">Pausa — respiraciones</div></div></div>
+  <div class="a-row"><div class="a-dot d-rut"></div><div class="a-time">6:35</div><div><div class="a-name">La UNA cosa del día</div></div></div>
+  <div class="a-row"><div class="a-dot d-rut"></div><div class="a-time">6:37</div><div><div class="a-name">Salir</div></div></div>
+
+  <div class="a-block-title">💧 Agua — Lu / Mi / Ju / Vi</div>
+  <div class="a-row"><div class="a-dot d-agua"></div><div class="a-time">5:50</div><div><div class="a-name">Agua en 10 min</div><div class="a-note">Entra 6:00–6:40am</div></div></div>
+  <div class="a-row"><div class="a-dot d-agua"></div><div class="a-time">12:50</div><div><div class="a-name">Agua en 10 min</div><div class="a-note">Entra 1:00–1:40pm · Coordinar con tu novio</div></div></div>
+  <div class="a-row"><div class="a-dot d-agua"></div><div class="a-time">19:50</div><div><div class="a-name">Agua en 10 min</div><div class="a-note">Entra 8:00–8:40pm</div></div></div>
+
+  <div class="a-block-title">💧 Agua — Martes</div>
+  <div class="a-row hl"><div class="a-dot d-rut"></div><div class="a-time">5:50</div><div><div class="a-name">Agua corrida hasta 9pm — lavar ropa hoy</div><div class="a-note">Si no hay calle: horario normal</div></div></div>
+
+  <div class="a-block-title">💧 Agua — Sáb / Dom</div>
+  <div class="a-row"><div class="a-dot d-agua"></div><div class="a-time">7:50</div><div><div class="a-name">Agua en 10 min</div><div class="a-note">Entra 8:00–8:40am</div></div></div>
+  <div class="a-row"><div class="a-dot d-agua"></div><div class="a-time">12:50</div><div><div class="a-name">Agua en 10 min</div><div class="a-note">Solo si hay agua de calle</div></div></div>
+  <div class="a-row"><div class="a-dot d-agua"></div><div class="a-time">19:50</div><div><div class="a-name">Agua en 10 min</div><div class="a-note">8–8:40pm (8–9 sin calle)</div></div></div>
+
+  <div class="a-block-title">💊 Medicación</div>
+  <div class="a-row"><div class="a-dot d-med"></div><div class="a-time">17:00</div><div><div class="a-name">Sulfasalazina + Amitriptilina + Pregabalina</div><div class="a-note">Diario · Ya activo en recordatorios</div></div></div>
+
+  <div class="a-block-title">🌙 Cierre del día</div>
+  <div class="a-row"><div class="a-dot d-rut"></div><div class="a-time">20:30</div><div><div class="a-name">2 min para mañana — ropa y bolso</div></div></div>
+  <div class="a-row"><div class="a-dot d-rut"></div><div class="a-time">22:00</div><div><div class="a-name">Pantallas apagadas</div><div class="a-note">Beta alta necesita corte claro</div></div></div>
+</div>
+
+<!-- ═══════════ MAÑANA: PROTOCOLO ═══════════ -->
+<div class="panel" id="panel-manana-protocolo">
+  <div class="page-title">Protocolo de crisis</div>
+  <div class="page-subtitle">Para cuando llega un "problemón" y el cuerpo responde. Todo predecidido.</div>
+
+  <div class="dark-box">"El estrés no es solo emocional para mí. <strong>Mi sistema nervioso lo convierte en dolor físico.</strong> No es debilidad. Es neurología."</div>
+
+  <div class="nivel n1">
+    <div class="nivel-title">🟡 Nivel 1 — Siento tensión llegando</div>
+    <ul><li>Para lo que estás haciendo. 30 segundos completos.</li><li>Exhala lento por la boca. Más larga la salida que la entrada.</li><li>¿Esto lo resuelvo YO hoy? Si no, no es tuyo ahora.</li><li>Escríbelo en papel o teléfono. Sacarlo del cerebro descarga RAM.</li></ul>
+  </div>
+  <div class="nivel n2">
+    <div class="nivel-title">🟠 Nivel 2 — Ya duele cabeza / lumbar</div>
+    <ul><li>Analgésico ahora, no "cuando empeore".</li><li>Baño. Agua fría en muñecas y nuca. 2 minutos.</li><li>Anota: "Nivel 2 — [hora]". Registro, no drama.</li><li>Avisa a alguien de confianza: "Momento difícil, sigo aquí."</li><li>UNA sola tarea hasta que baje.</li></ul>
+  </div>
+  <div class="nivel n3">
+    <div class="nivel-title">🔴 Nivel 3 — No puedo más</div>
+    <ul><li>"Necesito un momento, ya vuelvo." Sal 10–15 min.</li><li>Aire. Sin teléfono, sin redes. Solo estar.</li><li>Dolor intenso: analgésico + posición cómoda.</li><li>Al volver: no te expliques demasiado.</li><li>Fin del día: anota qué lo disparó. Patrón, no culpa.</li></ul>
+  </div>
+
+  <div class="card">
+    <div class="card-label">Para la cita con reumatólogo</div>
+    <div style="font-size:13px;color:var(--ink-2);line-height:1.7;">Lleva registros: cuándo llegó el brote, qué días tuviste nivel 2–3, y si el estrés laboral coincidió. Los datos son tu mejor aliada en esa cita.</div>
+  </div>
+</div>
+
+<!-- ═══════════ TRABAJO: HOY ═══════════ -->
+<div class="panel" id="panel-trabajo-hoy">
+  <div class="page-title">Hoy</div>
+  <div class="page-subtitle">Máximo 3 cosas. Lo demás va a mañana o a Procesos.</div>
+
+  <div class="tip accent"><strong>La regla del 3:</strong> Tu cerebro no puede sostener más de 3 prioridades sin entrar en modo emergencia. Elegir 3 protege tu sistema nervioso.</div>
+
+  <div class="card" style="padding: 14px 18px 10px;">
+    <div class="card-label">Tareas de hoy</div>
+    <div class="t-row"><div class="t-check" onclick="tgTarea(this)"></div><input class="t-input" data-tkey="t1" placeholder="Tarea 1 — la más importante" oninput="saveAll()"><button class="t-cat" style="background:var(--accent-soft);color:var(--accent);" onclick="cycleCat(this)">—</button></div>
+    <div class="t-row"><div class="t-check" onclick="tgTarea(this)"></div><input class="t-input" data-tkey="t2" placeholder="Tarea 2" oninput="saveAll()"><button class="t-cat" style="background:var(--accent-soft);color:var(--accent);" onclick="cycleCat(this)">—</button></div>
+    <div class="t-row"><div class="t-check" onclick="tgTarea(this)"></div><input class="t-input" data-tkey="t3" placeholder="Tarea 3" oninput="saveAll()"><button class="t-cat" style="background:var(--accent-soft);color:var(--accent);" onclick="cycleCat(this)">—</button></div>
+  </div>
+
+  <div class="card">
+    <div class="card-label">Si llega algo nuevo</div>
+    <div style="font-size:13px;color:var(--ink-2);line-height:1.8;"><strong style="color:var(--ink);">¿Urgente Y solo yo puedo resolverlo?</strong><br>→ Sí: reemplaza una de las 3. La que salga va a mañana.<br>→ No: va a Procesos o se responde mañana.<br><br><strong style="color:var(--ink);">Estudiante de sorpresa:</strong><br>→ "Con gusto te atiendo, dame 2 minutos para terminar esto."</div>
+  </div>
+
+  <div class="card">
+    <div class="card-label">Al final del día (2 min)</div>
+    <div style="font-size:13px;color:var(--ink-2);line-height:1.8;">• Pendientes → a mañana o a Procesos<br>• Procesos que avanzaron → actualiza su estado<br>• La UNA cosa de mañana → escríbela ahora</div>
+  </div>
+</div>
+
+<!-- ═══════════ TRABAJO: PROCESOS ═══════════ -->
+<div class="panel" id="panel-trabajo-procesos">
+  <div class="page-title">Procesos vivos</div>
+  <div class="page-subtitle">Toca cada uno para ver pasos y actualizar estado.</div>
+
+  <div class="proc"><div class="proc-h" onclick="tgProc(this)"><span class="proc-icon">📋</span><span class="proc-name">Pasantías</span><span class="proc-st st-id" data-proc="pasantias">sin iniciar</span></div>
+    <div class="proc-b"><ul><li>Verificar inscripciones correctas</li><li>Plazos de entrega</li><li>Plazos de reuniones</li><li>Plazos de pagos</li><li>Seguimiento a estudiantes con retraso</li></ul>
+    <div class="st-sel"><button class="st-btn" onclick="setSt('pasantias','ok',event)">✓ Al día</button><button class="st-btn" onclick="setSt('pasantias','pe',event)">⏳ Pendiente</button><button class="st-btn" onclick="setSt('pasantias','ur',event)">🔴 Urgente</button></div></div></div>
+
+  <div class="proc"><div class="proc-h" onclick="tgProc(this)"><span class="proc-icon">🗂️</span><span class="proc-name">Conformidad de expedientes</span><span class="proc-st st-id" data-proc="expedientes">sin iniciar</span></div>
+    <div class="proc-b"><ul><li>Documentación de cada graduando</li><li>Récord académico limpio</li><li>Materias faltantes o duplicadas</li><li>Casos de traslado interno/externo</li><li>Actas adicionales si aplica</li></ul>
+    <div class="st-sel"><button class="st-btn" onclick="setSt('expedientes','ok',event)">✓ Al día</button><button class="st-btn" onclick="setSt('expedientes','pe',event)">⏳ Pendiente</button><button class="st-btn" onclick="setSt('expedientes','ur',event)">🔴 Urgente</button></div></div></div>
+
+  <div class="proc"><div class="proc-h" onclick="tgProc(this)"><span class="proc-icon">📊</span><span class="proc-name">Récords académicos</span><span class="proc-st st-id" data-proc="records">sin iniciar</span></div>
+    <div class="proc-b"><ul><li>Analizar BD de cargas de notas</li><li>Detectar duplicados y faltantes</li><li>Casos especiales (traslados)</li><li>Coordinar correcciones</li></ul>
+    <div class="proc-nota">Requiere concentración profunda — bloquea tiempo sin interrupciones.</div>
+    <div class="st-sel"><button class="st-btn" onclick="setSt('records','ok',event)">✓ Al día</button><button class="st-btn" onclick="setSt('records','pe',event)">⏳ Pendiente</button><button class="st-btn" onclick="setSt('records','ur',event)">🔴 Urgente</button></div></div></div>
+
+  <div class="proc"><div class="proc-h" onclick="tgProc(this)"><span class="proc-icon">🤝</span><span class="proc-name">Servicio comunitario (c/Alberto)</span><span class="proc-st st-id" data-proc="servicio">sin iniciar</span></div>
+    <div class="proc-b"><ul><li>Cargar cursos en sistema</li><li>Problemas de carga de notas</li><li>Evaluar actas adicionales</li></ul>
+    <div class="st-sel"><button class="st-btn" onclick="setSt('servicio','ok',event)">✓ Al día</button><button class="st-btn" onclick="setSt('servicio','pe',event)">⏳ Pendiente</button><button class="st-btn" onclick="setSt('servicio','ur',event)">🔴 Urgente</button></div></div></div>
+
+  <div class="proc"><div class="proc-h" onclick="tgProc(this)"><span class="proc-icon">💰</span><span class="proc-name">Nómina de pasantías</span><span class="proc-st st-id" data-proc="nomina">sin iniciar</span></div>
+    <div class="proc-b"><ul><li>Recibir factura del estudiante (digital o física)</li><li>Cargar al Excel de control</li><li>Calcular monto en el Excel</li><li>Correo al profesor con el monto</li><li>Verificar factura del profesor en la escuela</li></ul>
+    <div class="st-sel"><button class="st-btn" onclick="setSt('nomina','ok',event)">✓ Al día</button><button class="st-btn" onclick="setSt('nomina','pe',event)">⏳ Pendiente</button><button class="st-btn" onclick="setSt('nomina','ur',event)">🔴 Urgente</button></div></div></div>
+
+  <div class="proc"><div class="proc-h" onclick="tgProc(this)"><span class="proc-icon">🎓</span><span class="proc-name">Eventos y proyectos especiales</span><span class="proc-st st-id" data-proc="eventos">sin iniciar</span></div>
+    <div class="proc-b"><ul><li>Charlas y conversatorios</li><li>Entrega de reconocimientos</li><li>Clases especiales</li><li>Elecciones estudiantiles y otros</li></ul>
+    <div class="proc-nota">Consulta el Google Calendar institucional antes de agendar.</div>
+    <div class="st-sel"><button class="st-btn" onclick="setSt('eventos','ok',event)">✓ Al día</button><button class="st-btn" onclick="setSt('eventos','pe',event)">⏳ Pendiente</button><button class="st-btn" onclick="setSt('eventos','ur',event)">🔴 Urgente</button></div></div></div>
+</div>
+
+<!-- ═══════════ TRABAJO: CORREOS ═══════════ -->
+<div class="panel" id="panel-trabajo-correos">
+  <div class="page-title">Correos</div>
+  <div class="page-subtitle">No es inbox cero. Es no ahogarse.</div>
+
+  <div class="tip aqua"><strong>⏰ Dos bloques fijos:</strong><br><strong>9:00–9:20am</strong> — triaje de mañana: leer, clasificar, responder solo lo urgente.<br><strong>4:00–4:20pm</strong> — triaje de cierre: pendientes y preparar mañana.<br><br>Fuera de esos bloques, el correo está cerrado. No es grosería — es sobrevivir.</div>
+
+  <div class="card" style="padding: 14px 18px;">
+    <div class="card-label">Cómo clasificar</div>
+    <div class="tri-row"><span class="tri-tag" style="background:var(--red-soft);color:var(--red);">ahora</span><div class="tri-desc"><strong>Urgente + solo tú resuelves.</strong> Responde ya o interrumpe si es crítico.</div></div>
+    <div class="tri-row"><span class="tri-tag" style="background:var(--amber-soft);color:var(--amber);">hoy</span><div class="tri-desc"><strong>Importante no urgente.</strong> A la lista de hoy o al bloque de las 4pm.</div></div>
+    <div class="tri-row"><span class="tri-tag" style="background:var(--blue-soft);color:var(--blue);">mañana</span><div class="tri-desc"><strong>Consultas y seguimientos.</strong> Pueden esperar 24h sin consecuencias.</div></div>
+    <div class="tri-row"><span class="tri-tag" style="background:var(--surface-2);color:var(--ink-3);">archivar</span><div class="tri-desc"><strong>Comunicados, FYI, copias.</strong> Leer y archivar. Sin acción.</div></div>
+  </div>
+
+  <div class="card">
+    <div class="card-label">Respuestas rápidas</div>
+    <div style="font-size:13px;color:var(--ink-2);line-height:1.9;">
+      <strong style="color:var(--ink);">Consulta de estudiante (no urgente):</strong><br><em>"Recibido, te respondo antes del [fecha]. Si es urgente, pasa por oficina en horario de atención."</em><br><br>
+      <strong style="color:var(--ink);">Proceso que depende de otra área:</strong><br><em>"Queda en seguimiento. Te confirmo cuando tengamos respuesta."</em><br><br>
+      <strong style="color:var(--ink);">Solicitud que necesita revisión:</strong><br><em>"Recibido. Lo reviso y te doy respuesta en [plazo]."</em>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════ TRABAJO: RESPONDER ═══════════ -->
+<div class="panel" id="panel-trabajo-responder">
+  <div class="page-title">✨ Responder correos</div>
+  <div class="page-subtitle">Pega el correo recibido. El asistente redacta la respuesta, tú revisas, copias y envías desde Gmail.</div>
+
+  <div class="tip purple"><strong>Cómo funciona:</strong> El asistente responde como tú — coordinadora académica, tono profesional pero cercano. Te da la respuesta lista y tú decides si la usas tal cual, la editas o pides otra versión.</div>
+
+  <div class="card">
+    <div class="card-label">Correo recibido</div>
+    <textarea id="mailIn" placeholder="Pega aquí el correo que quieres responder...&#10;&#10;(incluye remitente y asunto si quieres mejor contexto)" style="width:100%;min-height:130px;border:1px solid var(--border);border-radius:8px;padding:12px;font-family:'DM Sans',sans-serif;font-size:13px;color:var(--ink);background:var(--surface-2);outline:none;resize:vertical;line-height:1.6;"></textarea>
+  </div>
+
+  <div class="card">
+    <div class="card-label">Instrucción (opcional)</div>
+    <input id="mailHint" placeholder="Ej: dile que sí pero para la próxima semana / decláralo amablemente..." style="width:100%;border:1px solid var(--border);border-radius:8px;padding:11px 12px;font-family:'DM Sans',sans-serif;font-size:13px;color:var(--ink);background:var(--surface-2);outline:none;">
+    <div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap;">
+      <button class="st-btn" onclick="setHint('Responde afirmativamente con los pasos a seguir')">✓ Aceptar</button>
+      <button class="st-btn" onclick="setHint('Declina amablemente y ofrece una alternativa')">✗ Declinar</button>
+      <button class="st-btn" onclick="setHint('Pide más información antes de decidir')">? Pedir info</button>
+      <button class="st-btn" onclick="setHint('Confirma recibido e indica que respondes con detalle pronto')">⏳ Ganar tiempo</button>
+    </div>
+  </div>
+
+  <button class="calc-btn" id="redactarBtn" onclick="redactarRespuesta()">✨ Redactar respuesta</button>
+
+  <div id="mailStatus" style="display:none;text-align:center;padding:16px;font-size:13px;color:var(--ink-2);">Redactando...</div>
+
+  <div id="mailOut" style="display:none;">
+    <div class="divider"></div>
+    <div class="card-label" style="padding-left:4px;">Respuesta propuesta — edítala si quieres</div>
+    <div class="card" style="padding:0;">
+      <textarea id="mailDraft" style="width:100%;min-height:200px;border:none;border-radius:12px;padding:16px;font-family:'DM Sans',sans-serif;font-size:13.5px;color:var(--ink);background:var(--surface);outline:none;resize:vertical;line-height:1.7;"></textarea>
+    </div>
+    <button class="xls-btn" onclick="copiarRespuesta(this)">📋 Copiar respuesta para Gmail</button>
+    <button class="ghost-btn" onclick="redactarRespuesta()">↻ Generar otra versión</button>
+  </div>
+</div>
+
+<!-- ═══════════ TRABAJO: GEMINI ═══════════ -->
+<div class="panel" id="panel-trabajo-gemini">
+  <div class="page-title">Prompts — Trabajo</div>
+  <div class="page-subtitle">Copia, pega en Gemini con tu cuenta institucional.</div>
+
+  <div class="prompt-card"><div class="prompt-h"><div class="prompt-t">📅 Resumen del día</div><div class="prompt-w">Cada mañana al llegar</div></div>
+    <div class="prompt-b" id="tw1">Revisa mi Google Calendar institucional de hoy y mi Gmail. Dame:
+1. Los eventos o reuniones de hoy con sus horas
+2. Los correos sin leer marcados como importantes o urgentes
+3. Cualquier deadline que aparezca en el calendario esta semana
+
+REGLAS: Usa solo información real de mi Calendar y Gmail. Si no hay eventos hoy o no hay correos urgentes, di "ninguno" — no inventes. Responde en español, lista corta.</div>
+    <button class="prompt-c" onclick="copyP('tw1',this)">Copiar prompt</button></div>
+
+  <div class="prompt-card"><div class="prompt-h"><div class="prompt-t">📊 Seguimiento de pasantías</div><div class="prompt-w">Lunes, una vez por semana</div></div>
+    <div class="prompt-b" id="tw2">Revisa mi Google Calendar institucional y mi Gmail. Busca correos y eventos de pasantías del período [SEMESTRE ACTUAL].
+
+Lista de:
+1. Estudiantes con plazos vencidos o por vencer (próximos 7 días)
+2. Correos de pasantías sin respuesta de más de 3 días
+3. Reuniones pendientes de confirmar
+
+REGLAS:
+- Solo incluye información que realmente encuentres en Calendar o Gmail. NO inventes nombres de estudiantes ni fechas.
+- Si no encuentras nada de pasantías, dime "no encontré correos ni eventos de pasantías en este período" y sugiere qué términos de búsqueda probar.
+Formato: nombre + situación + acción requerida.</div>
+    <button class="prompt-c" onclick="copyP('tw2',this)">Copiar prompt</button></div>
+
+  <div class="prompt-card"><div class="prompt-h"><div class="prompt-t">📬 Triaje de correos</div><div class="prompt-w">Al inicio de cada bloque</div></div>
+    <div class="prompt-b" id="tw3">Revisa mis correos sin leer en Gmail institucional de las últimas 24 horas.
+
+Clasifícalos:
+- AHORA: urgente, solo yo resuelvo, deadline hoy
+- HOY: importante, espera hasta las 4pm
+- MAÑANA: consultas, seguimientos
+- ARCHIVAR: comunicados, copias, FYI
+
+Por correo: remitente, asunto, categoría y una línea de qué trata.
+
+REGLAS: Si no hay correos sin leer, dilo. NO clasifiques correos ya leídos. Si dudas entre dos categorías, usa la más urgente y márcalo con "(?)" para que yo decida.</div>
+    <button class="prompt-c" onclick="copyP('tw3',this)">Copiar prompt</button></div>
+
+  <div class="prompt-card"><div class="prompt-h"><div class="prompt-t">🗂️ Estado de expedientes</div><div class="prompt-w">Al inicio del proceso de graduación</div></div>
+    <div class="prompt-b" id="tw4">Voy a pegarte una lista de graduandos. Crea una tabla en Google Sheets con columnas:
+
+Nombre | Cédula | Récord limpio (S/N) | Materias faltantes | Traslado (S/N) | Actas adicionales (S/N) | Estado | Observaciones
+
+[PEGA AQUÍ LA LISTA]
+
+Deja en blanco lo que no tengo aún. Título: "Expedientes [SEMESTRE]".
+
+REGLAS:
+- Crea la tabla EXACTAMENTE con las columnas que te di, en ese orden. No agregues ni quites columnas.
+- NO rellenes celdas con suposiciones — si un dato no está en mi lista, queda vacío.
+- Al terminar: dime cuántas filas creaste y dame el link.</div>
+    <button class="prompt-c" onclick="copyP('tw4',this)">Copiar prompt</button></div>
+
+  <div class="prompt-card"><div class="prompt-h"><div class="prompt-t">💰 Seguimiento de nómina</div><div class="prompt-w">Semanal o cuando necesites</div></div>
+    <div class="prompt-b" id="tw5">Revisa mi Gmail institucional: correos de estudiantes con facturas adjuntas o menciones de pago de los últimos [X] días.
+
+Lista:
+1. Estudiante + fecha de recepción de factura
+2. Si ya fue cargada al Excel (busca respuesta mía confirmando)
+3. Si ya envié correo al profesor con el monto
+4. Facturas sin respuesta del profesor después de [X] días
+
+Formato: Estudiante | Factura recibida | Cargada | Correo a profesor | Factura del profesor
+
+REGLAS: Solo reporta lo que realmente encuentres en los correos. Si no puedes determinar un estado, pon "verificar manualmente" — NO asumas que algo se hizo o no se hizo.</div>
+    <button class="prompt-c" onclick="copyP('tw5',this)">Copiar prompt</button></div>
+</div>
+
+<!-- ═══════════ CASA: COMIDA ═══════════ -->
+<div class="panel" id="panel-casa-comida">
+  <div class="page-title">Sistema de comida</div>
+  <div class="page-subtitle">Lotes estratégicos. El horno y el microondas hacen el trabajo pesado.</div>
+
+  <div class="tip green"><strong>La lógica:</strong> La vitrocerámica es lenta — el horno no. Lotes 2 veces por semana eliminan el "¿qué comemos?" diario.</div>
+
+  <div class="dia hl"><div class="dia-l"><span class="dn">Dom</span><span>lote</span></div><div class="dia-c"><div class="dia-t">Cocinar lote de la semana</div><div class="dia-d">2–3 proteínas + 1 carbohidrato base. Rinde Lu–Mi.</div><span class="dtag dt-h">horno</span><span class="dtag dt-l">lote</span></div></div>
+  <div class="dia"><div class="dia-l"><span class="dn">Lun</span></div><div class="dia-c"><div class="dia-t">Calentar del lote</div><div class="dia-d">Microondas 3–4 min.</div><span class="dtag dt-m">microondas</span></div></div>
+  <div class="dia"><div class="dia-l"><span class="dn">Mar</span><span>🚿</span></div><div class="dia-c"><div class="dia-t">Calentar + lote #2</div><div class="dia-d">Agua corrida — lavar ollas grandes sin problema.</div><span class="dtag dt-m">microondas</span><span class="dtag dt-l">lote</span></div></div>
+  <div class="dia"><div class="dia-l"><span class="dn">Mié</span></div><div class="dia-c"><div class="dia-t">Calentar del lote</div><div class="dia-d">Del domingo o del martes.</div><span class="dtag dt-m">microondas</span></div></div>
+  <div class="dia"><div class="dia-l"><span class="dn">Jue</span></div><div class="dia-c"><div class="dia-t">Calentar del lote del martes</div><div class="dia-d">Rinde Ju–V.</div><span class="dtag dt-m">microondas</span></div></div>
+  <div class="dia"><div class="dia-l"><span class="dn">Vie</span></div><div class="dia-c"><div class="dia-t">Calentar o liviano</div><div class="dia-d">Lo que quede. Si no: huevos o pasta rápida.</div><span class="dtag dt-m">microondas</span><span class="dtag dt-v">vitro</span></div></div>
+
+  <div class="divider"></div>
+  <div class="card" style="padding:14px 18px;">
+    <div class="card-label">Funciona bien en horno</div>
+    <div style="font-size:13px;color:var(--ink-2);line-height:1.9;">🥩 <strong style="color:var(--ink);">Pollo al horno</strong> — 45 min, sin vigilar, 4–5 porciones<br>🥩 <strong style="color:var(--ink);">Carne con papas</strong> — una sola bandeja<br>🥚 <strong style="color:var(--ink);">Tortilla al horno</strong> — 20 min, varios días<br>🍝 <strong style="color:var(--ink);">Pasta + salsa</strong> — vitro rápida, 15 min<br>🌽 <strong style="color:var(--ink);">Verduras al horno</strong> — sin ocupar hornilla</div>
+  </div>
+  <div class="tip amber"><strong>Para la vitro lenta:</strong> Tapa siempre las ollas (reduce hasta 30% el tiempo). El horno a 180°C hace en 45 min lo que la vitro en 90.</div>
+</div>
+
+<!-- ═══════════ CASA: ROPA ═══════════ -->
+<div class="panel" id="panel-casa-ropa">
+  <div class="page-title">Sistema de ropa</div>
+  <div class="page-subtitle">Atado al horario real del agua.</div>
+
+  <div class="tip aqua"><strong>La regla:</strong> La ropa se lava los martes (agua corrida) y fin de semana. Entre semana no se lava. Lo que se acumule espera su día.</div>
+
+  <div class="rb"><div class="rb-h" onclick="tgRb(this)"><span style="font-size:17px;">🟢</span><span class="rb-t">Martes — día principal</span><span class="rb-s">agua corrida</span></div>
+    <div class="rb-b"><ul><li>Primera tanda antes de salir (6:30am)</li><li>Tender al llegar o pedir a tu novio</li><li>Segunda tanda en la noche si hace falta</li><li>Toallas y ropa de cama van este día</li><li>Prendas delicadas a mano</li></ul></div></div>
+
+  <div class="rb"><div class="rb-h" onclick="tgRb(this)"><span style="font-size:17px;">🔵</span><span class="rb-t">Sábado — secundario</span><span class="rb-s">si hay calle</span></div>
+    <div class="rb-b"><ul><li>Revisar si entró agua (alarma 7:50am)</li><li>Si hay: tanda de lo que quedó</li><li>Si no: esperar a las 8pm</li><li>No es obligatorio — es bonus</li></ul></div></div>
+
+  <div class="rb"><div class="rb-h" onclick="tgRb(this)"><span style="font-size:17px;">👔</span><span class="rb-t">Trabajo — sin planchar diario</span></div>
+    <div class="rb-b"><ul><li>Planchar domingo en bloque: 3–4 prendas</li><li>Guardar colgada, no doblada</li><li>Telas nobles: algodón grueso, poliéster, punto</li><li>Ropa decidida la noche anterior (ya en rutina)</li></ul></div></div>
+
+  <div class="rb"><div class="rb-h" onclick="tgRb(this)"><span style="font-size:17px;">🐱</span><span class="rb-t">Arenero de la gata</span></div>
+    <div class="rb-b"><ul><li>Limpieza en la noche, después de cenar</li><li>Nivel 2–3 de energía: se deja para mañana</li><li>Sin culpa — un día no hace la diferencia</li></ul></div></div>
+</div>
+
+<!-- ═══════════ CASA: TAREAS ═══════════ -->
+<div class="panel" id="panel-casa-tareas">
+  <div class="page-title">Tareas de casa</div>
+  <div class="page-subtitle">Lo mínimo que mantiene la casa funcionando.</div>
+
+  <div class="dark-box">"Una casa <strong>suficientemente limpia</strong> con un cuerpo en brote es un logro. No es el estándar de cuando estás bien."</div>
+
+  <div class="card">
+    <div class="card-label">Diario — no negociable</div>
+    <div class="tc"><span class="q-tag q-ella">tú</span><div class="tc-t"><strong>Comida a la gata</strong> — mañana y noche</div></div>
+    <div class="tc"><span class="q-tag q-el">él</span><div class="tc-t"><strong>Cocinar</strong> — o calentar del lote</div></div>
+    <div class="tc"><span class="q-tag q-am">ambos</span><div class="tc-t"><strong>Llenar el tanque</strong> — el que esté en casa</div></div>
+    <div class="tc"><span class="q-tag q-am">ambos</span><div class="tc-t"><strong>Platos</strong> — quien cocina no lava</div></div>
+  </div>
+
+  <div class="card">
+    <div class="card-label">Semanal — repartido</div>
+    <div class="tc"><span class="q-tag q-el">él</span><div class="tc-t"><strong>Martes antes de salir</strong> — primera tanda en la lavadora</div></div>
+    <div class="tc"><span class="q-tag q-el">él</span><div class="tc-t"><strong>Regar plantas</strong> — en la noche</div></div>
+    <div class="tc"><span class="q-tag q-ella">tú</span><div class="tc-t"><strong>Domingo</strong> — planchar 3–4 prendas, con música o serie</div></div>
+    <div class="tc"><span class="q-tag q-am">ambos</span><div class="tc-t"><strong>Fin de semana</strong> — orden general, no limpieza profunda</div></div>
+  </div>
+
+  <div class="card">
+    <div class="card-label">Modo supervivencia — llegaste agotada</div>
+    <div style="font-size:13px;color:var(--ink-2);line-height:1.8;">✓ Comida a la gata<br>✓ Comer algo (calentar del lote)<br>✓ Medicación 5pm<br>✗ Todo lo demás espera hasta mañana<br><br><span style="color:var(--ink-3);font-size:12px;">Modo supervivencia no es fracaso. Es inteligencia.</span></div>
+  </div>
+
+  <div class="card" style="border-color:var(--accent);background:var(--accent-soft);">
+    <div class="card-label" style="color:var(--accent);">Nota sobre la convivencia</div>
+    <div style="font-size:13px;color:var(--accent);line-height:1.7;">Este sistema solo funciona si las tareas de "él" realmente las hace él. No como favor — como parte del acuerdo de vivir juntos. Si hay conversación pendiente, este sistema es el punto de partida: no es queja, es un plan concreto.</div>
+  </div>
+</div>
+
+<!-- ═══════════ FINANZAS: PERSONAL ═══════════ -->
+<div class="panel" id="panel-finanzas-personal">
+  <div class="page-title">Mis finanzas</div>
+  <div class="page-subtitle">El cierre se calcula solo. Exporta a Excel al final del mes.</div>
+
+  <div class="tasa-r"><span class="tasa-l">Tasa $1 =</span><input class="tasa-i" id="tasaBs" type="number" placeholder="Bs" oninput="saveAll();calcAll()"><span class="tasa-l">Bs · 1 USDT =</span><input class="tasa-i" id="tasaUsdt" type="number" placeholder="$" step="0.01" oninput="saveAll();calcAll()"><span class="tasa-l">$</span></div>
+
+  <div class="res-grid">
+    <div class="res-tile tg"><div class="rl">Ingresos</div><div class="rv" id="rIng">0</div><div class="rm">$</div></div>
+    <div class="res-tile tr"><div class="rl">Gastos</div><div class="rv" id="rGas">0</div><div class="rm">$</div></div>
+    <div class="res-tile ta" style="grid-column:span 2;"><div class="rl">Balance del mes</div><div class="rv" id="rBal">0</div><div class="rm">$</div></div>
+  </div>
+
+  <div class="card" style="padding:14px 18px 10px;">
+    <div class="card-label">Ingresos</div>
+    <div id="L-ing"><div class="g-row hdr"><span>Concepto</span><span style="text-align:right">Monto</span><span>Mon.</span><span></span></div></div>
+    <button class="ghost-btn" onclick="addG('L-ing')">+ Agregar ingreso</button>
+  </div>
+
+  <div class="card" style="padding:14px 18px 10px;">
+    <div class="card-label">Gastos personales</div>
+    <div id="L-gas"><div class="g-row hdr"><span>Concepto</span><span style="text-align:right">Monto</span><span>Mon.</span><span></span></div></div>
+    <button class="ghost-btn" onclick="addG('L-gas')">+ Agregar gasto</button>
+  </div>
+
+  <button class="xls-btn" onclick="exportXLS('personal')">⬇ Descargar cierre Personal (.xlsx)</button>
+</div>
+
+<!-- ═══════════ FINANZAS: MI CASA ═══════════ -->
+<div class="panel" id="panel-finanzas-micasa">
+  <div class="page-title">Gastos de casa</div>
+  <div class="page-subtitle">Los gastos compartidos del apartamento.</div>
+
+  <div class="res-grid">
+    <div class="res-tile tb"><div class="rl">Total casa</div><div class="rv" id="rCasaT">0</div><div class="rm">$</div></div>
+    <div class="res-tile ta"><div class="rl">Tu parte (50%)</div><div class="rv" id="rCasaM">0</div><div class="rm">$</div></div>
+  </div>
+
+  <div class="card" style="padding:14px 18px 10px;">
+    <div class="card-label">Fijos del apartamento</div>
+    <div id="L-cf"><div class="g-row hdr"><span>Concepto</span><span style="text-align:right">Monto</span><span>Mon.</span><span></span></div></div>
+    <button class="ghost-btn" onclick="addG('L-cf')">+ Agregar fijo</button>
+  </div>
+
+  <div class="card" style="padding:14px 18px 10px;">
+    <div class="card-label">Variables del mes</div>
+    <div id="L-cv"><div class="g-row hdr"><span>Concepto</span><span style="text-align:right">Monto</span><span>Mon.</span><span></span></div></div>
+    <button class="ghost-btn" onclick="addG('L-cv')">+ Agregar variable</button>
+  </div>
+
+  <button class="xls-btn" onclick="exportXLS('micasa')">⬇ Descargar cierre Mi Casa (.xlsx)</button>
+</div>
+
+<!-- ═══════════ FINANZAS: PADRES ═══════════ -->
+<div class="panel" id="panel-finanzas-padres">
+  <div class="page-title">Casa de mis padres</div>
+  <div class="page-subtitle">Los fijos quedan guardados. Solo agregas los variables del mes.</div>
+
+  <div class="tip purple"><strong>Cómo funciona:</strong> Los fijos se quedan mes a mes. Solo agregas los variables — compras, imprevistos. Sin reconstruir desde cero.</div>
+
+  <div class="res-grid">
+    <div class="res-tile tb"><div class="rl">Total mes</div><div class="rv" id="rPadT">0</div><div class="rm">$</div></div>
+    <div class="res-tile ta"><div class="rl">Recibo (Binance)</div><div class="rv" id="rPadA">400</div><div class="rm">USDT</div></div>
+  </div>
+
+  <div class="card" style="padding:14px 18px 10px;">
+    <div class="card-label">Fijos (cada mes)</div>
+    <div id="L-pf"><div class="g-row hdr"><span>Concepto</span><span style="text-align:right">Monto</span><span>Mon.</span><span></span></div></div>
+    <button class="ghost-btn" onclick="addG('L-pf')">+ Agregar fijo</button>
+  </div>
+
+  <div class="card" style="padding:14px 18px 10px;">
+    <div class="card-label">Variables de este mes</div>
+    <div id="L-pv"><div class="g-row hdr"><span>Concepto</span><span style="text-align:right">Monto</span><span>Mon.</span><span></span></div></div>
+    <button class="ghost-btn" onclick="addG('L-pv')">+ Agregar variable</button>
+  </div>
+
+  <button class="xls-btn" onclick="exportXLS('padres')">⬇ Descargar cierre Padres (.xlsx)</button>
+</div>
+
+<!-- ═══════════ FINANZAS: ASISTENTE ═══════════ -->
+<div class="panel" id="panel-finanzas-asistente">
+  <div class="page-title">✨ Asistente de gastos</div>
+  <div class="page-subtitle">Pega tu estado de cuenta o sube un PDF. La IA clasifica cada gasto y tú confirmas.</div>
+
+  <div class="tip purple"><strong>Cómo funciona:</strong> Pega el texto de tu estado de cuenta (cópialo del PDF o de la app del banco) o sube el PDF directo. El asistente lee cada movimiento, lo asigna a Personal, Mi Casa o Padres, y te muestra la propuesta. Tú apruebas o cambias la pestaña antes de agregar.</div>
+
+  <div class="card">
+    <div class="card-label">Opción A — Pegar texto</div>
+    <textarea id="stmtText" placeholder="Pega aquí los movimientos de tu estado de cuenta...&#10;&#10;Ej:&#10;05/06 FARMACIA SAAS -12.50 USD&#10;07/06 MERCADO PLAZA -45.00 USD&#10;..." style="width:100%;min-height:120px;border:1px solid var(--border);border-radius:8px;padding:12px;font-family:'DM Mono',monospace;font-size:12px;color:var(--ink);background:var(--surface-2);outline:none;resize:vertical;line-height:1.6;"></textarea>
+  </div>
+
+  <div class="card">
+    <div class="card-label">Opción B — Subir archivo (PDF o Excel)</div>
+    <input type="file" id="stmtFile" accept="application/pdf,.xlsx,.xls,.csv" style="font-size:13px;font-family:'DM Sans',sans-serif;color:var(--ink-2);width:100%;">
+    <div style="font-size:11.5px;color:var(--ink-3);margin-top:8px;">PDF del estado de cuenta, o el Excel de tu último cierre — el asistente leerá la estructura que llevabas y la respetará.</div>
+  </div>
+
+  <button class="calc-btn" id="analizarBtn" onclick="analizarGastos()">✨ Analizar y clasificar gastos</button>
+
+  <div id="aiStatus" style="display:none;text-align:center;padding:16px;font-size:13px;color:var(--ink-2);">Analizando movimientos... esto toma unos segundos.</div>
+
+  <div id="aiResults" style="display:none;">
+    <div class="divider"></div>
+    <div class="card-label" style="padding-left:4px;">Propuesta del asistente — revisa y ajusta</div>
+    <div id="aiRows"></div>
+    <button class="xls-btn" onclick="aplicarGastos()">✓ Agregar gastos aprobados a las pestañas</button>
+    <button class="ghost-btn" onclick="descartarAnalisis()">Descartar todo</button>
+  </div>
+</div>
+
+<!-- ═══════════ FINANZAS: GEMINI ═══════════ -->
+<div class="panel" id="panel-finanzas-fgemini">
+  <div class="page-title">Prompts — Finanzas</div>
+  <div class="page-subtitle">Para crear y mantener planillas en Google Sheets.</div>
+
+  <div class="prompt-card"><div class="prompt-h"><div class="prompt-t">📊 Crear planilla de finanzas</div><div class="prompt-w">Una sola vez</div></div>
+    <div class="prompt-b" id="fg1">Crea una hoja en Google Sheets llamada "Finanzas Jess [MES AÑO]" con tres pestañas:
+
+1. "Personal": Concepto | Monto | Moneda ($/Bs/USDT) | Monto en $ | Tipo (Ingreso/Gasto)
+   — Totales: INGRESOS, GASTOS, BALANCE
+   — Incluye fila fija de ingreso: "Transferencia Binance, 400, USDT, Ingreso"
+
+2. "Mi Casa": Concepto | Monto | Moneda | Monto en $ | Tipo (Fijo/Variable) | Quién paga
+   — Totales: TOTAL CASA, MI PARTE (total/2)
+
+3. "Casa Padres": Concepto | Monto | Moneda | Monto en $ | Tipo (Fijo/Variable)
+   — Totales: TOTAL MES
+
+Celdas fijas al inicio de cada pestaña: "Tasa: $1 = __ Bs" y "Tasa Binance: 1 USDT = __ $"
+Los montos en Bs y USDT se convierten a $ con esas tasas automáticamente.
+
+Formato: colores suaves, filas alternas, totales en negrita.
+
+VERIFICACIÓN OBLIGATORIA: al terminar, lista las 3 pestañas creadas con sus columnas exactas para que yo confirme que todo está correcto. Si alguna fórmula no se pudo crear, dímelo explícitamente — no lo dejes en silencio.</div>
+    <button class="prompt-c" onclick="copyP('fg1',this)">Copiar prompt</button></div>
+
+  <div class="prompt-card"><div class="prompt-h"><div class="prompt-t">🔄 Nuevo mes</div><div class="prompt-w">Primer día de cada mes</div></div>
+    <div class="prompt-b" id="fg2">INSTRUCCIONES ESTRICTAS — sigue cada paso en orden y no hagas nada que no esté aquí:
+
+PASO 1: Abre mi Google Sheet llamada exactamente "Finanzas Jess [MES ANTERIOR]". Si no la encuentras con ese nombre exacto, DETENTE y dime qué hojas similares ves. NO abras otra.
+
+PASO 2: Crea una COPIA (no modifiques la original bajo ninguna circunstancia). Nombra la copia "Finanzas Jess [MES NUEVO]".
+
+PASO 3: SOLO en la copia nueva:
+- CONSERVA intactas las filas con Tipo = "Fijo" en "Mi Casa" y "Casa Padres"
+- CONSERVA la fila "Transferencia Binance, 400, USDT" en "Personal"
+- BORRA solo las filas con Tipo = "Variable" en las tres pestañas
+- BORRA los demás ingresos de "Personal"
+- Deja las celdas de tasas vacías
+
+PASO 4: Antes de guardar, lista qué filas vas a borrar y espera mi confirmación. NO borres nada sin que yo confirme.
+
+PASO 5: Después de mi confirmación, ejecuta y dame el link de la hoja nueva.
+
+PROHIBIDO: modificar la hoja original, borrar filas tipo Fijo, inventar datos que no existen.</div>
+    <button class="prompt-c" onclick="copyP('fg2',this)">Copiar prompt</button></div>
+
+  <div class="prompt-card"><div class="prompt-h"><div class="prompt-t">📝 Registrar gastos rápido</div><div class="prompt-w">Cuando acumules varios</div></div>
+    <div class="prompt-b" id="fg3">Abre mi Google Sheet "Finanzas Jess [MES ACTUAL]" y agrega estos gastos:
+
+Pestaña: Personal
+- [ej: Farmacia: $12]
+
+Pestaña: Mi Casa
+- [ej: Mercado: $45]
+
+Pestaña: Casa Padres
+- [ej: Medicamentos: 20 USDT]
+
+REGLAS:
+- Agrega cada gasto como fila nueva. NO modifiques ni sobrescribas filas existentes.
+- Si un gasto no especifica moneda, asume $ y márcalo con "(verificar)" en el concepto.
+- Al terminar: dime cuántas filas agregaste en cada pestaña y los nuevos totales.
+- Si algo no se pudo agregar, dímelo — no lo omitas en silencio.</div>
+    <button class="prompt-c" onclick="copyP('fg3',this)">Copiar prompt</button></div>
+
+  <div class="prompt-card"><div class="prompt-h"><div class="prompt-t">📈 Resumen del cierre</div><div class="prompt-w">Último día del mes</div></div>
+    <div class="prompt-b" id="fg4">Abre mi Google Sheet "Finanzas Jess [MES]" y dame el cierre:
+
+1. Balance personal: ingresos vs gastos
+2. Total casa y mi parte
+3. Total casa de padres
+4. Total gastado entre los tres cierres
+5. Comparación con mes anterior si existe
+
+REGLAS:
+- USA SOLO los datos que están en la hoja. Si una pestaña está vacía o un dato falta, di "sin datos" — NO inventes cifras.
+- Si la hoja del mes anterior no existe, omite la comparación y dilo.
+- Texto simple, máximo 10 líneas, cifras con 2 decimales.</div>
+    <button class="prompt-c" onclick="copyP('fg4',this)">Copiar prompt</button></div>
+</div>
+
+<script>
+/* ═══ NAVIGATION ═══ */
+let curMain = 'manana';
+const defaults = { manana: 'agua', trabajo: 'hoy', casa: 'comida', finanzas: 'personal' };
+const curSub = { manana: 'agua', trabajo: 'hoy', casa: 'comida', finanzas: 'personal' };
+
+function showMain(id, btn) {
+  curMain = id;
+  document.querySelectorAll('.main-tab').forEach(t => t.classList.remove('active'));
+  btn.classList.add('active');
+  document.querySelectorAll('.sub-nav').forEach(s => s.classList.remove('active'));
+  document.getElementById('sub-' + id).classList.add('active');
+  showPanelById(id, curSub[id]);
+}
+
+function showPanel(main, sub, btn) {
+  curSub[main] = sub;
+  document.querySelectorAll('#sub-' + main + ' .sub-tab').forEach(t => t.classList.remove('active'));
+  btn.classList.add('active');
+  showPanelById(main, sub);
+}
+
+function showPanelById(main, sub) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('panel-' + main + '-' + sub).classList.add('active');
+}
+
+/* ═══ PERSISTENCE ═══ */
+let appState = {
+  rutina: [], tareas: {}, tareasCat: {}, tareasDone: {}, procs: {},
+  tasaBs: '', tasaUsdt: '',
+  fin: { 'L-ing': [], 'L-gas': [], 'L-cf': [], 'L-cv': [], 'L-pf': [], 'L-pv': [] }
+};
+let storageOK = false;
+
+async function loadState() {
+  try {
+    const r = await window.storage.get('jess-app-state');
+    if (r && r.value) { appState = JSON.parse(r.value); }
+    storageOK = true;
+  } catch (e) { storageOK = true; /* key doesn't exist yet, that's fine */ }
+  applyState();
+}
+
+let saveTimer = null;
+function saveAll() {
+  collectState();
+  if (saveTimer) clearTimeout(saveTimer);
+  saveTimer = setTimeout(async () => {
+    try {
+      await window.storage.set('jess-app-state', JSON.stringify(appState));
+      const ind = document.getElementById('saveInd');
+      ind.classList.add('show');
+      setTimeout(() => ind.classList.remove('show'), 1200);
+    } catch (e) { console.error('storage error', e); }
+  }, 600);
+}
+
+function collectState() {
+  // rutina
+  appState.rutina = [...document.querySelectorAll('[data-step]')].map(s => s.classList.contains('done'));
+  // tareas hoy
+  document.querySelectorAll('.t-input').forEach(i => {
+    appState.tareas[i.dataset.tkey] = i.value;
+    appState.tareasDone[i.dataset.tkey] = i.classList.contains('done');
+  });
+  document.querySelectorAll('.t-cat').forEach((b, idx) => { appState.tareasCat['t' + (idx+1)] = b.textContent; });
+  // tasas
+  appState.tasaBs = document.getElementById('tasaBs').value;
+  appState.tasaUsdt = document.getElementById('tasaUsdt').value;
+  // finanzas rows
+  ['L-ing','L-gas','L-cf','L-cv','L-pf','L-pv'].forEach(id => {
+    appState.fin[id] = [...document.querySelectorAll('#' + id + ' .g-row:not(.hdr)')].map(r => {
+      const name = r.querySelector('.g-name');
+      const num = r.querySelector('input[type="number"]');
+      const sel = r.querySelector('select');
+      return { c: name ? name.value : '', m: num ? num.value : '', mo: sel ? sel.value : '$' };
+    });
+  });
+}
+
+function applyState() {
+  // rutina
+  const steps = document.querySelectorAll('[data-step]');
+  (appState.rutina || []).forEach((d, i) => { if (d && steps[i]) steps[i].classList.add('done'); });
+  updProg();
+  // tareas
+  document.querySelectorAll('.t-input').forEach(i => {
+    if (appState.tareas[i.dataset.tkey]) i.value = appState.tareas[i.dataset.tkey];
+    if (appState.tareasDone[i.dataset.tkey]) { i.classList.add('done'); i.parentElement.querySelector('.t-check').classList.add('done'); }
+  });
+  // procesos
+  Object.entries(appState.procs || {}).forEach(([k, v]) => applyProcStatus(k, v));
+  // tasas
+  if (appState.tasaBs) document.getElementById('tasaBs').value = appState.tasaBs;
+  if (appState.tasaUsdt) document.getElementById('tasaUsdt').value = appState.tasaUsdt;
+  // finanzas
+  const finData = appState.fin || {};
+  let hasIngreso = false;
+  ['L-ing','L-gas','L-cf','L-cv','L-pf','L-pv'].forEach(id => {
+    (finData[id] || []).forEach(row => {
+      addG(id, row.c, row.m, row.mo, true);
+      if (id === 'L-ing' && row.c === 'Transferencia Binance') hasIngreso = true;
+    });
+  });
+  if (!hasIngreso) addG('L-ing', 'Transferencia Binance', '400', 'USDT', true);
+  calcAll();
+}
+
+/* ═══ RUTINA ═══ */
+function tgStep(el) { el.classList.toggle('done'); updProg(); saveAll(); }
+function updProg() {
+  const steps = document.querySelectorAll('[data-step]');
+  const done = document.querySelectorAll('[data-step].done').length;
+  document.getElementById('progRutina').style.width = (done / steps.length * 100) + '%';
+}
+function resetRutina() {
+  document.querySelectorAll('[data-step]').forEach(s => s.classList.remove('done'));
+  updProg(); saveAll();
+}
+
+/* ═══ TAREAS HOY ═══ */
+const catList = [
+  { l: '—', bg: 'var(--accent-soft)', c: 'var(--accent)' },
+  { l: 'correo', bg: 'var(--accent-soft)', c: 'var(--accent)' },
+  { l: 'proceso', bg: 'var(--blue-soft)', c: 'var(--blue)' },
+  { l: 'reunión', bg: 'var(--green-soft)', c: 'var(--green)' },
+  { l: 'urgente', bg: 'var(--purple-soft)', c: 'var(--purple)' },
+];
+function cycleCat(btn) {
+  const cur = catList.findIndex(c => c.l === btn.textContent);
+  const next = catList[(cur + 1) % catList.length];
+  btn.textContent = next.l; btn.style.background = next.bg; btn.style.color = next.c;
+  saveAll();
+}
+function tgTarea(check) {
+  check.classList.toggle('done');
+  check.parentElement.querySelector('.t-input').classList.toggle('done');
+  saveAll();
+}
+
+/* ═══ PROCESOS ═══ */
+function tgProc(h) { h.parentElement.querySelector('.proc-b').classList.toggle('open'); }
+function setSt(key, st, ev) {
+  ev.stopPropagation();
+  appState.procs[key] = st;
+  applyProcStatus(key, st);
+  saveAll();
+}
+function applyProcStatus(key, st) {
+  const el = document.querySelector('[data-proc="' + key + '"]');
+  if (!el) return;
+  const labels = { ok: 'al día', pe: 'pendiente', ur: 'urgente', id: 'sin iniciar' };
+  el.className = 'proc-st st-' + st;
+  el.textContent = labels[st];
+}
+
+/* ═══ ROPA ═══ */
+function tgRb(h) { h.parentElement.querySelector('.rb-b').classList.toggle('open'); }
+
+/* ═══ PROMPTS ═══ */
+function copyP(id, btn) {
+  navigator.clipboard.writeText(document.getElementById(id).textContent).then(() => {
+    btn.textContent = '✓ Copiado'; btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = 'Copiar prompt'; btn.classList.remove('copied'); }, 2000);
+  });
+}
+
+/* ═══ FINANZAS ═══ */
+function addG(containerId, concepto = '', monto = '', moneda = '$', silent = false) {
+  const container = document.getElementById(containerId);
+  const row = document.createElement('div');
+  row.className = 'g-row';
+  row.innerHTML = `
+    <input class="g-name" placeholder="Concepto..." type="text" value="${concepto.replace(/"/g,'&quot;')}" oninput="saveAll()">
+    <input class="g-in" placeholder="0" type="number" min="0" value="${monto}" oninput="saveAll();calcAll()">
+    <select class="m-sel" onchange="saveAll();calcAll()">
+      <option${moneda==='$'?' selected':''}>$</option>
+      <option${moneda==='USDT'?' selected':''}>USDT</option>
+      <option${moneda==='Bs'?' selected':''}>Bs</option>
+    </select>
+    <button class="del-b" onclick="this.parentElement.remove();saveAll();calcAll()">×</button>`;
+  container.appendChild(row);
+  if (!silent) saveAll();
+}
+
+function toUSD(monto, moneda) {
+  const tBs = parseFloat(document.getElementById('tasaBs').value) || 0;
+  const tU = parseFloat(document.getElementById('tasaUsdt').value) || 1;
+  if (moneda === 'Bs') return tBs > 0 ? monto / tBs : 0;
+  if (moneda === 'USDT') return monto * tU;
+  return monto;
+}
+
+function sumL(id) {
+  let t = 0;
+  document.querySelectorAll('#' + id + ' .g-row:not(.hdr)').forEach(r => {
+    const num = r.querySelector('input[type="number"]');
+    const sel = r.querySelector('select');
+    if (num && sel) t += toUSD(parseFloat(num.value) || 0, sel.value);
+  });
+  return t;
+}
+
+function calcAll() {
+  const ing = sumL('L-ing'), gas = sumL('L-gas');
+  document.getElementById('rIng').textContent = ing.toFixed(2);
+  document.getElementById('rGas').textContent = gas.toFixed(2);
+  const bal = ing - gas;
+  const balEl = document.getElementById('rBal');
+  balEl.textContent = bal.toFixed(2);
+  balEl.style.color = bal >= 0 ? 'var(--green)' : 'var(--red)';
+
+  const ct = sumL('L-cf') + sumL('L-cv');
+  document.getElementById('rCasaT').textContent = ct.toFixed(2);
+  document.getElementById('rCasaM').textContent = (ct/2).toFixed(2);
+
+  const pt = sumL('L-pf') + sumL('L-pv');
+  document.getElementById('rPadT').textContent = pt.toFixed(2);
+}
+
+/* ═══ EXCEL EXPORT ═══ */
+function getRows(id, tipo) {
+  return [...document.querySelectorAll('#' + id + ' .g-row:not(.hdr)')].map(r => {
+    const c = r.querySelector('.g-name').value || '(sin nombre)';
+    const m = parseFloat(r.querySelector('input[type="number"]').value) || 0;
+    const mo = r.querySelector('select').value;
+    return { Concepto: c, Monto: m, Moneda: mo, 'Monto en $': +toUSD(m, mo).toFixed(2), Tipo: tipo };
+  }).filter(r => r.Monto > 0 || r.Concepto !== '(sin nombre)');
+}
+
+function mesActual() {
+  const meses = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+  const d = new Date();
+  return meses[d.getMonth()] + '_' + d.getFullYear();
+}
+
+function exportXLS(seccion) {
+  const wb = XLSX.utils.book_new();
+  const tBs = document.getElementById('tasaBs').value || 'no indicada';
+  const tU = document.getElementById('tasaUsdt').value || 'no indicada';
+  const meta = [{ Concepto: 'Tasa $1 en Bs', Monto: tBs }, { Concepto: 'Tasa 1 USDT en $', Monto: tU }, {}];
+
+  if (seccion === 'personal') {
+    const ing = getRows('L-ing', 'Ingreso');
+    const gas = getRows('L-gas', 'Gasto');
+    const ti = ing.reduce((a,r) => a + r['Monto en $'], 0);
+    const tg = gas.reduce((a,r) => a + r['Monto en $'], 0);
+    const data = [...meta, ...ing, ...gas, {}, { Concepto: 'TOTAL INGRESOS ($)', 'Monto en $': +ti.toFixed(2) }, { Concepto: 'TOTAL GASTOS ($)', 'Monto en $': +tg.toFixed(2) }, { Concepto: 'BALANCE ($)', 'Monto en $': +(ti-tg).toFixed(2) }];
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(data), 'Personal');
+    XLSX.writeFile(wb, 'Cierre_Personal_' + mesActual() + '.xlsx');
+  }
+  if (seccion === 'micasa') {
+    const f = getRows('L-cf', 'Fijo');
+    const v = getRows('L-cv', 'Variable');
+    const t = [...f, ...v].reduce((a,r) => a + r['Monto en $'], 0);
+    const data = [...meta, ...f, ...v, {}, { Concepto: 'TOTAL CASA ($)', 'Monto en $': +t.toFixed(2) }, { Concepto: 'MI PARTE 50% ($)', 'Monto en $': +(t/2).toFixed(2) }];
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(data), 'Mi Casa');
+    XLSX.writeFile(wb, 'Cierre_MiCasa_' + mesActual() + '.xlsx');
+  }
+  if (seccion === 'padres') {
+    const f = getRows('L-pf', 'Fijo');
+    const v = getRows('L-pv', 'Variable');
+    const t = [...f, ...v].reduce((a,r) => a + r['Monto en $'], 0);
+    const data = [...meta, ...f, ...v, {}, { Concepto: 'TOTAL MES ($)', 'Monto en $': +t.toFixed(2) }];
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(data), 'Casa Padres');
+    XLSX.writeFile(wb, 'Cierre_Padres_' + mesActual() + '.xlsx');
+  }
+}
+
+/* ═══ ASISTENTE IA ═══ */
+let aiPropuesta = [];
+
+async function analizarGastos() {
+  const text = document.getElementById('stmtText').value.trim();
+  const fileInput = document.getElementById('stmtFile');
+  const file = fileInput.files[0];
+
+  if (!text && !file) { alert('Pega el texto del estado de cuenta o sube un PDF primero.'); return; }
+
+  document.getElementById('aiStatus').style.display = 'block';
+  document.getElementById('aiResults').style.display = 'none';
+  document.getElementById('analizarBtn').disabled = true;
+
+  const sistema = `Eres un asistente financiero. Analiza movimientos bancarios y clasifica cada GASTO (ignora abonos/depósitos salvo que sean claramente el ingreso de 400 USDT de Binance) en una de tres categorías:
+- "personal": gastos individuales (farmacia, ropa, transporte propio, suscripciones, comida personal fuera)
+- "micasa": gastos del apartamento compartido (mercado, servicios del apto, gas, internet, productos de limpieza)
+- "padres": gastos de la casa de los padres (usualmente pagados desde Binance/USDT, medicamentos de padres, servicios de esa casa)
+
+Si no estás seguro, usa tu mejor criterio. Responde SOLO con JSON válido, sin markdown ni backticks, con este formato exacto:
+{"gastos":[{"concepto":"texto corto","monto":12.5,"moneda":"$","categoria":"personal","tipo":"Variable"}]}
+Moneda debe ser "$", "Bs" o "USDT". Tipo es "Fijo" si parece recurrente (alquiler, internet, servicios) o "Variable" si no.`;
+
+  try {
+    let userContent;
+    const isExcel = file && (file.name.endsWith('.xlsx') || file.name.endsWith('.xls') || file.name.endsWith('.csv'));
+
+    if (file && isExcel) {
+      // Parse Excel client-side with SheetJS and send as text
+      const arrayBuffer = await file.arrayBuffer();
+      const wb = XLSX.read(arrayBuffer, { type: 'array' });
+      let excelText = '';
+      wb.SheetNames.forEach(name => {
+        const csv = XLSX.utils.sheet_to_csv(wb.Sheets[name]);
+        if (csv.trim()) excelText += '=== HOJA: ' + name + ' ===\n' + csv + '\n\n';
+      });
+      if (!excelText.trim()) { alert('El Excel parece estar vacío.'); throw new Error('empty excel'); }
+      userContent = sistema + '\n\nEste es el Excel del cierre anterior del usuario. Respeta los nombres de conceptos y la estructura que ya usaba. Extrae los gastos:\n\n' + excelText + (text ? '\nContexto adicional:\n' + text : '');
+    } else if (file) {
+      const base64 = await new Promise((res, rej) => {
+        const r = new FileReader();
+        r.onload = () => res(r.result.split(',')[1]);
+        r.onerror = () => rej(new Error('No se pudo leer el PDF'));
+        r.readAsDataURL(file);
+      });
+      userContent = [
+        { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: base64 } },
+        { type: 'text', text: sistema + '\n\nAnaliza este estado de cuenta:' + (text ? '\n\nContexto adicional:\n' + text : '') }
+      ];
+    } else {
+      userContent = sistema + '\n\nMovimientos:\n' + text;
+    }
+
+    const response = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-6',
+        max_tokens: 1000,
+        messages: [{ role: 'user', content: userContent }]
+      })
+    });
+
+    const data = await response.json();
+    const raw = data.content.filter(i => i.type === 'text').map(i => i.text).join('');
+    const clean = raw.replace(/```json|```/g, '').trim();
+    const parsed = JSON.parse(clean);
+    aiPropuesta = parsed.gastos || [];
+
+    if (aiPropuesta.length === 0) {
+      alert('No se detectaron gastos en el contenido. Revisa el formato.');
+    } else {
+      renderPropuesta();
+    }
+  } catch (err) {
+    console.error(err);
+    alert('Hubo un error analizando. Intenta de nuevo o revisa el formato del texto.');
+  }
+
+  document.getElementById('aiStatus').style.display = 'none';
+  document.getElementById('analizarBtn').disabled = false;
+}
+
+function renderPropuesta() {
+  const cont = document.getElementById('aiRows');
+  cont.innerHTML = '';
+  aiPropuesta.forEach((g, i) => {
+    const div = document.createElement('div');
+    div.className = 'card';
+    div.style.padding = '12px 14px';
+    div.innerHTML = `
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
+        <input type="checkbox" checked data-ai-idx="${i}" style="width:18px;height:18px;accent-color:var(--green);">
+        <input class="g-name" value="${(g.concepto||'').replace(/"/g,'&quot;')}" style="flex:1;font-size:13px;" oninput="aiPropuesta[${i}].concepto=this.value">
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <input class="g-in" type="number" value="${g.monto}" style="width:85px;" oninput="aiPropuesta[${i}].monto=parseFloat(this.value)||0">
+        <select class="m-sel" style="width:70px;" onchange="aiPropuesta[${i}].moneda=this.value">
+          <option${g.moneda==='$'?' selected':''}>$</option>
+          <option${g.moneda==='USDT'?' selected':''}>USDT</option>
+          <option${g.moneda==='Bs'?' selected':''}>Bs</option>
+        </select>
+        <select class="m-sel" style="width:95px;" onchange="aiPropuesta[${i}].categoria=this.value">
+          <option value="personal"${g.categoria==='personal'?' selected':''}>Personal</option>
+          <option value="micasa"${g.categoria==='micasa'?' selected':''}>Mi Casa</option>
+          <option value="padres"${g.categoria==='padres'?' selected':''}>Padres</option>
+        </select>
+        <select class="m-sel" style="width:85px;" onchange="aiPropuesta[${i}].tipo=this.value">
+          <option${g.tipo==='Variable'?' selected':''}>Variable</option>
+          <option${g.tipo==='Fijo'?' selected':''}>Fijo</option>
+        </select>
+      </div>`;
+    cont.appendChild(div);
+  });
+  document.getElementById('aiResults').style.display = 'block';
+}
+
+function aplicarGastos() {
+  const checks = document.querySelectorAll('[data-ai-idx]');
+  let agregados = 0;
+  checks.forEach(ch => {
+    if (!ch.checked) return;
+    const g = aiPropuesta[parseInt(ch.dataset.aiIdx)];
+    if (!g || !g.monto) return;
+    let target;
+    if (g.categoria === 'personal') target = 'L-gas';
+    else if (g.categoria === 'micasa') target = g.tipo === 'Fijo' ? 'L-cf' : 'L-cv';
+    else target = g.tipo === 'Fijo' ? 'L-pf' : 'L-pv';
+    addG(target, g.concepto, String(g.monto), g.moneda, true);
+    agregados++;
+  });
+  saveAll(); calcAll();
+  descartarAnalisis();
+  alert(agregados + ' gastos agregados a sus pestañas. Revisa los totales.');
+}
+
+function descartarAnalisis() {
+  aiPropuesta = [];
+  document.getElementById('aiResults').style.display = 'none';
+  document.getElementById('aiRows').innerHTML = '';
+  document.getElementById('stmtText').value = '';
+  document.getElementById('stmtFile').value = '';
+}
+
+/* ═══ RESPONDER CORREOS ═══ */
+function setHint(t) { document.getElementById('mailHint').value = t; }
+
+async function redactarRespuesta() {
+  const mail = document.getElementById('mailIn').value.trim();
+  if (!mail) { alert('Pega primero el correo que quieres responder.'); return; }
+  const hint = document.getElementById('mailHint').value.trim();
+
+  document.getElementById('mailStatus').style.display = 'block';
+  document.getElementById('mailOut').style.display = 'none';
+  document.getElementById('redactarBtn').disabled = true;
+
+  const sistema = `Eres el asistente de redacción de Jessica, coordinadora académica y administrativa de una institución universitaria en Venezuela. Redactas respuestas de correo en su nombre.
+
+Su estilo: profesional pero cercano, directo sin ser frío, resolutivo. Usa "usted" con profesores y autoridades, tuteo natural con estudiantes. Respuestas concisas — máximo 6-8 líneas salvo que el tema requiera más.
+
+Estructura típica: saludo breve → respuesta directa al punto → siguiente paso o plazo concreto si aplica → cierre cordial. Firma siempre como "Jessica López" con línea "Coordinación Académica".
+
+REGLAS:
+- NO inventes datos, fechas, normativas ni nombres que no estén en el correo original o la instrucción.
+- Si falta información para responder bien, deja el espacio marcado como [COMPLETAR: qué falta].
+- Si el correo recibido tiene tono agresivo, responde firme pero impecablemente cordial.
+- Responde SOLO con el texto del correo de respuesta, sin explicaciones ni opciones múltiples.`;
+
+  try {
+    const response = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-6',
+        max_tokens: 1000,
+        messages: [{ role: 'user', content: sistema + '\n\nCORREO RECIBIDO:\n' + mail + (hint ? '\n\nINSTRUCCIÓN DE JESSICA: ' + hint : '\n\n(Sin instrucción específica — responde de la forma más útil y resolutiva posible)') }]
+      })
+    });
+    const data = await response.json();
+    const draft = data.content.filter(i => i.type === 'text').map(i => i.text).join('').trim();
+    document.getElementById('mailDraft').value = draft;
+    document.getElementById('mailOut').style.display = 'block';
+  } catch (err) {
+    console.error(err);
+    alert('Error redactando. Intenta de nuevo.');
+  }
+
+  document.getElementById('mailStatus').style.display = 'none';
+  document.getElementById('redactarBtn').disabled = false;
+}
+
+function copiarRespuesta(btn) {
+  navigator.clipboard.writeText(document.getElementById('mailDraft').value).then(() => {
+    btn.textContent = '✓ Copiada — pégala en Gmail y envía';
+    setTimeout(() => { btn.textContent = '📋 Copiar respuesta para Gmail'; }, 2500);
+  });
+}
+
+/* ═══ AGUA ═══ */
+const horariosAgua = {
+  0: 'No hay agua (domingo)',
+  1: '6:00–6:40 · 1:00–1:40 · 8:00–8:40',
+  2: '6:00am a 9:00pm (corrida)',
+  3: '6:00–6:40 · 1:00–1:40 · 8:00–8:40',
+  4: '6:00–6:40 · 1:00–1:40 · 8:00–8:40',
+  5: '6:00–6:40 · 1:00–1:40 · 8:00–8:40',
+  6: '8:00–8:40 · 1:00–1:40 · 8:00–8:40 (si hay calle)'
+};
+
+function setWaterHour() {
+  const hoy = new Date().getDay();
+  document.getElementById('horaioHoy').textContent = horariosAgua[hoy];
+}
+
+function toggleWaterStep(el) {
+  el.classList.toggle('done');
+  updateWaterProgress();
+  saveAll();
+}
+
+function updateWaterProgress() {
+  const items = document.querySelectorAll('#checklistAgua .t-row');
+  const done = document.querySelectorAll('#checklistAgua .t-row.done').length;
+  document.getElementById('progAgua').style.width = (done / 3 * 100) + '%';
+  document.getElementById('progAguaText').textContent = done;
+}
+
+function resetAgua() {
+  document.querySelectorAll('#checklistAgua .t-row').forEach(el => el.classList.remove('done'));
+  updateWaterProgress();
+  saveAll();
+}
+
+/* ═══ INIT ═══ */
+setWaterHour();
+loadState();
+</script>
+</body>
+</html>
